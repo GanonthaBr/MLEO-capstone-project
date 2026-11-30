@@ -1,0 +1,81 @@
+Akagera reference feasibility, 30 November 2026
+
+Decision
+
+Keep this pair as a development pilot. The reference screen found nine
+candidate conversion pixels in two neighborhoods. The dated image review
+did not establish persistent agriculture at either neighborhood. One
+reviewed location supports a stable tree-cover control. The conversion
+class remains unverified, so this pair cannot support accuracy scoring.
+
+Paired inputs
+
+Akagera_dry_candidate_2024.tif and Akagera_dry_candidate_2025.tif
+Grid: 224 rows x 225 columns at 30 m, UTM zone 36S (EPSG:32736).
+UTM bounds: 233310 E, 9803070 N, 240060 E, 9809790 N.
+Joint valid coverage: 49,625 of 50,400 pixels (98.46%).
+SHA-256 (2024): f66554898bece83a58c922e2ed9cc410ae526b2fcd7a8aa0655a95c654208318
+SHA-256 (2025): 6f766a1c26c1912b4eeba45e328e5ec6d3f173781fd35be3a14617c80ed98c14
+
+The Drive candidate tables rank 25 June 2024 (T36MTD_20240625T080609,
+99.05% clear) and 15 June 2025 (T36MTD_20250615T080631, 99.67% clear)
+first. The exported GeoTIFFs lack source scene IDs. These are the
+best-ranked candidate dates, and their exact association with the
+GeoTIFFs remains unverified.
+2024 table: https://drive.google.com/file/d/1NbmghuZPTbuvyQua57DK_MrQDCXKpeai/view
+2025 table: https://drive.google.com/file/d/1M_PM4PMBLHLXPLIr3Lg0xx2U-4KlTgjM/view
+
+Reference screen
+
+Candidate selection used public reference layers and did not use model
+predictions. Esri / Impact Observatory annual land-cover rasters were
+queried by Year and exported as unrendered classes on the same 10 m grid
+for 2024 (object ID 8) and 2025 (object ID 9). Nine 10 m cells fall within
+each HLS cell. Hansen Global Forest Change 2025 v1.13 layers were
+reprojected to the HLS grid by nearest neighbor from tile 00N_030E.
+
+Of the jointly valid HLS pixels, 152 contained nine Esri tree cells in
+2024 and nine crop cells in 2025. Nine also had a Hansen loss year of
+2024. None had a Hansen loss year of 2025. The year alone cannot place
+loss after the 2024 HLS image or establish the land use that followed it.
+
+The 163 stable tree-cover candidates had nine tree cells in both Esri
+maps, Hansen land and no mapped loss through 2025, and at least 30%
+Hansen tree cover in 2000. The CSV records coordinates and evidence for
+the nine corroborated conversion candidates and 163 stable candidates.
+Adjacent pixels are spatially dependent.
+
+Dated image interpretation
+
+The companion PNG compares 10 m Sentinel-2 true color on 25 June 2024,
+4 August 2024, 15 June 2025, 29 August 2025 and 14 August 2026. Each
+yellow box marks the corresponding 30 m HLS cell approximately. All
+reviewed center-cell neighborhoods had Sentinel-2 scene-classification
+codes 4 (vegetation) or 5 (non-vegetated) on these dates.
+
+North candidate (30.6558747 E, 1.7480459 S). A light strip appears in
+August 2024 after the June 2024 image. The strip greens up in June 2025
+and remains a narrow edge feature in the later dry-season imagery.
+Clearing is plausible. Persistent agriculture at the selected cell is
+unconfirmed.
+
+South candidate (30.6504528 E, 1.7735307 S). The marked cell is near an
+existing field edge. The sequence does not show an unambiguous new crop
+parcel at the marker. Conversion is unconfirmed.
+
+Stable control (30.6523930 E, 1.7304143 S). The marked cell remains
+inside a contiguous patch of tree cover through all five views.
+This is a visually supported stable tree-cover point for pilot work.
+
+Sources
+
+Esri annual land cover: https://livingatlas.arcgis.com/landcoverexplorer/
+Esri service: https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+Hansen / UMD / Google / USGS / NASA: https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/download.html
+Sentinel-2 L2A catalog: https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a
+Sentinel-2 scene IDs in the image panel's column order:
+S2B_36MTD_20240625_0_L2A
+S2B_36MTD_20240804_0_L2A
+S2C_36MTD_20250615_0_L2A
+S2B_36MTD_20250829_0_L2A
+S2B_36MTD_20260814_0_L2A
