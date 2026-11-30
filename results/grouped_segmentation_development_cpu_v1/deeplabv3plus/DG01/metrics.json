@@ -1,0 +1,61 @@
+{
+  "model": "deeplabv3plus",
+  "held_out_group": "DG01",
+  "train_ids": [
+    "amazon_B02_C06_r2"
+  ],
+  "test_ids": [
+    "amazon_B01_C01_r2",
+    "amazon_B01_C02_r2",
+    "amazon_B01_C03_r2",
+    "amazon_B01_C04_r2",
+    "amazon_B01_C05",
+    "amazon_B01_C06_r2",
+    "amazon_B01_C07_r2",
+    "amazon_B01_C08_r2",
+    "amazon_B01_C09_r2"
+  ],
+  "training_loss": [
+    1.3693915605545044,
+    1.1672223806381226,
+    0.7271599173545837,
+    0.7864155769348145,
+    0.6342458128929138,
+    0.870529055595398,
+    0.5373359322547913,
+    0.44545143842697144,
+    0.5217921137809753,
+    0.3819195628166199,
+    0.5095126032829285,
+    0.44794702529907227,
+    0.3561323881149292,
+    0.3652634918689728,
+    0.3331260085105896
+  ],
+  "seed": 42,
+  "training_batches": 15,
+  "initialization": "random",
+  "batch_size": 1,
+  "optimizer": "AdamW",
+  "positive_weight": 415.2844827586207,
+  "learning_rate": 0.0003,
+  "threshold": 0.5,
+  "device": "cpu",
+  "packages": {
+    "torch": "2.8.0+cpu",
+    "numpy": "2.5.4",
+    "rasterio": "1.5.2",
+    "segmentation-models-pytorch": "0.5.0",
+    "monai": "1.5.1"
+  },
+  "average_precision": 0.029537212203594815,
+  "balanced_accuracy": 0.5153141850154274,
+  "precision": 0.029755385177071925,
+  "recall": 0.12674961119751166,
+  "f1": 0.048196333530455354,
+  "iou": 0.024693228298742615,
+  "tn": 199919,
+  "fp": 21260,
+  "fn": 4492,
+  "tp": 652
+}
