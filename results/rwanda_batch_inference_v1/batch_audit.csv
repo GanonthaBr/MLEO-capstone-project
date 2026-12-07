@@ -1,0 +1,7 @@
+sample_id,before_date,after_date,tile,joint_valid_pixels,joint_valid_fraction,label_status
+RW_EAST_30.45978_-1.75913,2022-08-25,2024-06-30,36MTD,49454,0.9856106505102041,unverified_no_reference_mask
+RW_EAST_30.48619_-1.74674,2022-08-25,2024-06-25,36MTD,48574,0.9680723852040817,unverified_no_reference_mask
+RW_EAST_30.51233_-1.66912,2021-08-25,2023-07-16,35MRU,49699,0.9904934630102041,unverified_no_reference_mask
+RW_EAST_30.52930_-1.87178,2021-06-01,2023-07-16,36MTC,48682,0.9702248086734694,unverified_no_reference_mask
+RW_EAST_30.55598_-1.79767,2021-08-25,2023-07-16,35MRU,50003,0.9965521364795918,unverified_no_reference_mask
+RW_EAST_30.56784_-1.77773,2023-07-16,2025-06-15,36MTD,49998,0.996452487244898,unverified_no_reference_mask

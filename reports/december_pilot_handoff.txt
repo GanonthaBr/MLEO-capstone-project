@@ -1,0 +1,77 @@
+Forest-change pilot handoff
+7 December 2026
+
+Presentation scope
+
+Compare logistic regression, DeepLabv3+ and 2D UNETR on the frozen
+Brazilian grouped development folds. Show Rwanda maps as qualitative
+transfer examples. A measured transfer gap requires verified Rwanda
+conversion and stable-forest reference labels.
+
+Brazil results
+
+Ten HLS pairs, 269,352 stable-forest pixels and 5,260 conversion pixels
+under provisional MapBiomas references. The two dependence groups contain
+nine patches and one patch. Each group was held out once. Neural models
+used the same twelve input bands and trained for 15 epochs per fold from
+random initialization with seed 42.
+
+Model             Equal-group AP     Conversion F1     Conversion IoU
+Logistic          0.3645             0.2853            0.1704
+DeepLabv3+        0.1103             0.0693            0.0360
+2D UNETR          0.2898             0.2151            0.1321
+
+Logistic regression led this development comparison. The result is
+specific to the two folds, one seed and provisional reference labels.
+Per-fold results are in results/grouped_segmentation_development_cpu_v1/
+summary.json and results/grouped_logistic_development_v1/metrics.csv.
+
+Rwanda collection
+
+The 120 locations recorded in Acquire NASA Earthdata are screening
+candidates. Batch offsets are 0, 10, ..., 110. Keep run ID rwanda_hls_v2
+and retain skipped-candidate reasons. Use the uploaded FeatureCollection
+named candidates with gee/rwanda_hls_batch_export_v2.js. Each completed
+candidate needs its matching _pair.tif and _metadata.csv.
+
+The first shared export is RW_EAST_30.45978_-1.75913. It pairs
+T36MTD_20220825T080609 (25 August 2022) and T36MTD_20240630T080611
+(30 June 2024) and has 98.56% joint valid coverage. The August–June
+acquisition mismatch can contribute to apparent vegetation differences.
+The screening class records mapped loss for 2023. Reference labels are
+unavailable. The previous Akagera feasibility check documents ambiguous
+conversion candidates and one visually supported stable tree-cover point.
+
+Fit on all ten Brazil patches and run qualitative target inference
+
+Completed on 7 December 2026 using the dedicated Ubuntu environment.
+Both models trained for 15 epochs with seed 42 on all ten Brazil
+development patches. Verified four aligned score maps across the eastern
+Rwanda export and the Akagera pilot. The eastern export has 49,454 valid
+prediction pixels per model and Akagera has 49,625. Checkpoints, run logs
+and overview figures are in results/rwanda_transfer_development_v1.
+
+The subsequent Drive archive contained six eastern Rwanda pairs, including
+the first shared pair, plus the 120-location screening roster. All six
+pairs passed the raster and coverage audit (96.81% to 99.66% jointly
+valid). Both saved full-source checkpoints ran on all six pairs without
+retraining. The audit CSV, twelve verified score rasters and comparison
+figure are in results/rwanda_batch_inference_v1. These six screened
+locations have no verified reference masks.
+
+Place matching Rwanda exports in data/Rwanda_HLS_Batch. From the project
+root, run the following with the dedicated Python environment:
+
+.venv\Scripts\python.exe train_segmentation.py --device cpu --output results/rwanda_transfer_development_v1 --rwanda-pairs data/Rwanda_HLS_Batch --akagera data/Akagera_HLS_Pilot
+
+Windows Application Control blocked the Rasterio binary in .venv during
+the December run. The dedicated Ubuntu environment on this machine uses
+the equivalent command from the project root:
+
+wsl -d Ubuntu -- env OMP_NUM_THREADS=6 MKL_NUM_THREADS=6 /tmp/capstone-mleo-tools/venv/bin/python train_segmentation.py --device cpu --output results/rwanda_transfer_development_v1 --rwanda-pairs data/Rwanda_HLS_Batch --akagera data/Akagera_HLS_Pilot
+
+Use a new output directory for any later full run. Target GeoTIFFs store
+model scores on jointly valid pixels. Keep these full-source fits apart
+from the held-out Brazil models. Reference verification, independent
+target evaluation and attribution of errors to phenology, terrain or
+event morphology remain future work.

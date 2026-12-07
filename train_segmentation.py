@@ -1,4 +1,4 @@
-"""Fit and score the Brazil segmentation development folds."""
+"""Score Brazil development folds or fit source models for qualitative transfer."""
 
 import argparse
 import csv
@@ -87,7 +87,7 @@ def load_akagera(folder):
 
 
 @torch.inference_mode()
-def predict_akagera(model, target, mean, std, device, path):
+def predict_target(model, target, mean, std, device, path):
     image, valid, (crs, transform, shape) = target
     scaled = (image - mean[:, None, None]) / std[:, None, None]
     scaled[:, ~valid] = 0
@@ -104,7 +104,7 @@ def predict_akagera(model, target, mean, std, device, path):
             overlap[window] += 1
     probability /= overlap
     if not np.isfinite(probability).all():
-        raise RuntimeError("Non-finite Akagera predictions")
+        raise RuntimeError("Non-finite target predictions")
     probability[~valid] = -9999
     with rasterio.open(path, "w", driver="GTiff", height=shape[0], width=shape[1],
                        count=1, dtype="float32", crs=crs, transform=transform,
@@ -124,7 +124,7 @@ def average_precision(reference, score):
     return float(precision @ recall_steps)
 
 
-def run_fold(name, group, assignments, samples, args, device, akagera):
+def run_fold(name, group, assignments, samples, args, device, akagera, rwanda=()):
     train_rows = [r for r in assignments if r["development_group"] != group]
     test_rows = [r for r in assignments if r["development_group"] == group]
     train_ids = [r["sample_id"] for r in train_rows]
@@ -169,7 +169,7 @@ def run_fold(name, group, assignments, samples, args, device, akagera):
             scaler.update()
             batch_losses.append(loss.item())
         losses.append(float(np.mean(batch_losses)))
-        print(f"{name} held out {group} epoch {epoch + 1}/{args.epochs} loss={losses[-1]:.4f}", flush=True)
+        print(f"{name} {group} epoch {epoch + 1}/{args.epochs} loss={losses[-1]:.4f}", flush=True)
 
     run = args.output / name / group
     run.mkdir(parents=True)
@@ -178,6 +178,15 @@ def run_fold(name, group, assignments, samples, args, device, akagera):
     checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
     model.load_state_dict(checkpoint["state_dict"])
     model.eval()
+    if group == "all_source":
+        for sample_id, target in rwanda:
+            predict_target(model, target, mean, std, device, run / f"{sample_id}_score.tif")
+        result = {"model": name, "role": "qualitative Rwanda inference",
+                  "train_ids": train_ids, "target_ids": [sample_id for sample_id, _ in rwanda],
+                  "epochs": args.epochs, "seed": args.seed, "device": str(device),
+                  "training_loss": losses, "positive_weight": negatives / positives}
+        (run / "run.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+        return result
     references, scores = [], []
     with torch.inference_mode():
         for sample_id in test_ids:
@@ -214,8 +223,41 @@ def run_fold(name, group, assignments, samples, args, device, akagera):
     }
     (run / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
     if akagera is not None:
-        predict_akagera(model, akagera, mean, std, device, run / "akagera_dry_2024_2025_probability.tif")
+        predict_target(model, akagera, mean, std, device, run / "akagera_dry_2024_2025_probability.tif")
     return metrics
+
+
+def load_rwanda_pairs(folder):
+    band_names = ("blue", "green", "red", "nir", "swir1", "swir2")
+    expected = tuple(f"{date}_{band}" for date in ("before", "after") for band in band_names)
+    expected += ("valid_before", "valid_after", "joint_valid")
+    paths = sorted(folder.glob("*_pair.tif"))
+    if not paths:
+        raise ValueError(f"No Rwanda pair exports in {folder}")
+    for path in paths:
+        key = path.stem.removesuffix("_pair")
+        rows = read_rows(path.with_name(f"{key}_metadata.csv"))
+        if len(rows) != 1:
+            raise ValueError(f"Expected one metadata record for {path.name}")
+        meta = rows[0]
+        with rasterio.open(path) as src:
+            grid = (src.crs, src.transform, src.shape)
+            if (src.shape != (224, 224) or src.descriptions != expected or
+                    src.nodata != -9999 or
+                    src.crs.to_string() != meta["crs"] or
+                    tuple(src.transform)[:6] != (30, 0, float(meta["grid_xmin"]),
+                                                 0, -30, float(meta["grid_ymax"]))):
+                raise ValueError(f"Unexpected Rwanda export format for {path.name}")
+            image = src.read(list(range(1, 13)), masked=True).filled(np.nan)
+            masks = src.read((13, 14, 15))
+        before, after, joint = masks == 1
+        if (not np.isin(masks, [0, 1]).all() or not np.array_equal(joint, before & after) or
+                not np.array_equal(before, np.isfinite(image[:6]).all(axis=0)) or
+                not np.array_equal(after, np.isfinite(image[6:]).all(axis=0)) or
+                joint.mean() < 0.9 or not np.isclose(joint.mean(), float(meta["joint_valid_fraction"])) or
+                meta["before_date"] >= meta["after_date"]):
+            raise ValueError(f"Rwanda coverage or scene metadata failed audit for {path.name}")
+        yield key, (image, joint, grid)
 
 
 def main():
@@ -224,6 +266,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--model", choices=["deeplabv3plus", "unetr"])
     parser.add_argument("--akagera", type=Path, help="Optional unlabelled Akagera imagery folder")
+    parser.add_argument("--rwanda-pairs", type=Path,
+                        help="Fit on all Brazil patches and predict unlabelled Rwanda batch exports")
     parser.add_argument("--epochs", type=int, default=15)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", choices=["cuda", "cpu"], default="cuda")
@@ -241,6 +285,11 @@ def main():
         raise ValueError("Expected the frozen grouped development assignments")
     samples = load_samples(args.data, assignments)
     akagera = load_akagera(args.akagera) if args.akagera else None
+    rwanda = list(load_rwanda_pairs(args.rwanda_pairs)) if args.rwanda_pairs else []
+    if rwanda:
+        groups = ["all_source"]
+        if akagera is not None:
+            rwanda.append(("akagera_dry_2024_2025", akagera))
     names = (args.model,) if args.model else ("deeplabv3plus", "unetr")
     for name in names:
         if (args.output / name).exists():
@@ -249,7 +298,7 @@ def main():
     results = []
     for name in names:
         for group in groups:
-            results.append(run_fold(name, group, assignments, samples, args, device, akagera))
+            results.append(run_fold(name, group, assignments, samples, args, device, akagera, rwanda))
             if device.type == "cuda":
                 torch.cuda.empty_cache()
     summary_name = f"{args.model}_summary.json" if args.model else "summary.json"
