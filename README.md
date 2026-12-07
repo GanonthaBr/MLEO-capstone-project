@@ -1,26 +1,25 @@
-# Forest-change domain generalization — Stage 2
+# Transferring forest-change detection from Brazilian Amazonia to Rwanda
 
 **Course:** 04-762 Machine Learning for Earth Observation, Fall 2026  
 **Track:** Research  
 **Team:** Bruno Payang Ganontha and Aichetou Abari Ilior  
 **Repository:** https://github.com/GanonthaBr/MLEO-capstone-project  
-**Evidence date:** 9 November 2026
+**Results through:** 7 December 2026
 
 ## Project
 
-This project investigates forest-change model transfer from Amazonia
-source environments to dry woodland and montane forest environments
-in Rwanda.
+How do forest-change detection models trained in Brazilian Amazonia behave
+when transferred to tropical forest and woodland landscapes in Rwanda?
+We establish source-domain performance on geographically held-out Brazilian
+patches and compare the spatial patterns of the transferred neural models
+on eastern Rwanda and Akagera imagery. The Brazilian supervision uses
+provisional MapBiomas labels for persistent forest-to-agriculture
+conversion and stable forest. Montane forest remains a planned target.
 
-Stage 2 establishes data access, numerical quality checks, grouped
-development evaluation, and an untuned baseline. It does not yet
-evaluate foundation models or demonstrate transfer to Rwanda.
+[Final report (PDF)](reports/MLEO_Final_Report.pdf) ·
+[Editable report](reports/MLEO_Final_Report.docx)
 
-The implemented prediction task is narrower than general forest
-disturbance: persistent forest-to-agricultural conversion versus
-stable forest, using provisional MapBiomas references.
-
-## Current results
+## Brazilian development data
 
 - Ten Amazonia development patches passed numerical quality checks.
 - Every patch is 224 × 224 pixels at 30 m resolution.
@@ -39,9 +38,41 @@ stable forest, using provisional MapBiomas references.
 - Protected final-evaluation assignments have not been created.
 - The independent teammate rerun remains outstanding.
 
-Pixel counts describe prediction support, not independent sample size.
-Two geographic groups do not establish sufficiency for the broader
-domain-generalization study.
+The pixel counts describe prediction support. The two dependency groups are
+the geographic units for this development comparison.
+
+## Results
+
+### Brazil model comparison
+
+| Model | Average precision | Conversion F1 | Conversion IoU |
+|---|---:|---:|---:|
+| Logistic regression | **0.3645** | **0.2853** | **0.1704** |
+| DeepLabv3+ | 0.1103 | 0.0693 | 0.0360 |
+| 2D UNETR | 0.2898 | 0.2151 | 0.1321 |
+
+These are equal-weight means over DG01 and DG02. Normalization was fitted
+within each training fold. The neural models used twelve stacked reflectance
+bands, random initialization, seed 42, and 15 epochs per fold. The logistic
+pipeline also used six signed reflectance differences. One fold trained
+on a single patch containing 116 provisional conversion pixels.
+[Neural fold metrics](results/grouped_segmentation_development_cpu_v1/summary.json)
+and [logistic fold metrics](results/grouped_logistic_development_v1/metrics.csv)
+record the per-group results.
+
+### Qualitative transfer to Rwanda
+
+Separate DeepLabv3+ and 2D UNETR checkpoints were fitted on all ten Brazilian
+development patches. They produced twelve score maps across six eastern
+Rwanda image pairs, plus two maps for the Akagera dry-season pilot. The six
+eastern pairs had 96.81%–99.66% jointly valid coverage. The screening roster
+contains 120 candidate locations. The exported six-site batch supports
+visual comparison of the model scores. Rwanda accuracy and the geographic
+performance gap remain unmeasured because verified target labels are unavailable.
+
+[Six-site Rwanda comparison](results/rwanda_batch_inference_v1/batch_overview.png) ·
+[Batch audit](results/rwanda_batch_inference_v1/batch_audit.csv) ·
+[Full-source fit logs](results/rwanda_transfer_development_v1/summary.json)
 
 ## Baseline results
 
@@ -67,7 +98,9 @@ conversion pixels, which makes interpretation particularly fragile.
 - `Forest_Change_Pilot.ipynb`
   - Working Colab notebook: pilot loading, audits, and grouped baseline.
 - `gee/`
-  - Final GEE collection scripts, to be saved from the working scripts.
+  - Brazil recovery exports, Rwanda batch exports, and Rwanda reference screening.
+- `train_segmentation.py`
+  - Neural development folds and full-source training for Rwanda inference.
 - `data/`
   - Input manifests, file hashes, and acquisition metadata.
 - `checks/`
@@ -84,14 +117,10 @@ conversion pixels, which makes interpretation particularly fragile.
 - `reproducibility/`
   - Audit environment and independent-rerun record.
 - `reports/`
-  - Stage 2 report, once copied into this folder.
+  - Stage 2 report, final report, and December pilot handoff.
 
 Raw imagery is stored separately in Google Drive. Models and prediction
 arrays may be omitted from Git; they can be regenerated.
-
-The README describes the intended repository layout. Ensure the
-notebook, final GEE scripts, and report are copied into these locations
-before pushing.
 
 ## Data sources
 
@@ -197,7 +226,33 @@ The input manifests contain expected SHA-256 hashes. Exact reproduction
 should use the recorded exports. Re-running GEE selection is a new
 collection attempt and must be checked against those recorded inputs.
 
-## Baseline configuration
+## Reproducing the neural runs
+
+Use a dedicated Python environment with PyTorch, torchvision, NumPy,
+Rasterio, MONAI, einops, and segmentation-models-pytorch. The recorded
+CPU runs used PyTorch 2.8.0, Rasterio 1.5.2, MONAI 1.5.1,
+segmentation-models-pytorch 0.5.0, and einops 0.8.2. The Rwanda run used
+an Ubuntu virtual environment. Run the commands from the repository root
+with the environment active and choose fresh output directories.
+
+Place the original Brazil exports in `data/Amazonia_Source_Stage2/`.
+The script checks the recorded input hashes and frozen group assignments.
+
+```sh
+python train_segmentation.py --device cpu --output results/brazil_neural_rerun
+```
+
+To reproduce the full-source fits and Rwanda inference, place matching
+`*_pair.tif` and `*_metadata.csv` files in `data/Rwanda_HLS_Batch/`.
+The Akagera argument also includes the locally available dry-season pilot
+in the inference outputs. The batch collection workflow uses
+[the Earth Engine export script](gee/rwanda_hls_batch_export_v2.js).
+
+```sh
+python train_segmentation.py --device cpu --output results/rwanda_transfer_rerun --rwanda-pairs data/Rwanda_HLS_Batch --akagera data/Akagera_HLS_Pilot
+```
+
+## Logistic baseline configuration
 
 - Features: six before bands, six after bands, six signed differences.
 - Preprocessing: StandardScaler fitted only on each training fold.
@@ -213,7 +268,7 @@ collection attempt and must be checked against those recorded inputs.
 - Evaluation: leave one dependency group out.
 - Hyperparameter or threshold tuning: none.
 
-## Recorded environment
+## Recorded logistic notebook environment
 
 | Package | Version |
 |---|---|
@@ -254,7 +309,8 @@ Important limitations:
 - Stable nonforest and other disturbance types are not evaluated.
 - Grid equality does not prove subpixel image registration.
 - No whole-region accuracy or converted-area claim is supported.
-- No foundation-model or Rwanda transfer result is reported.
+- Rwanda transfer outputs are qualitative. Verified reference labels are
+  required to score target accuracy or quantify a geographic performance gap.
 - Final protected assignments and independent reproduction remain
   incomplete.
 
