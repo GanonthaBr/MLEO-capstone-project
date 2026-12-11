@@ -19,6 +19,56 @@ conversion and stable forest. Montane forest remains a planned target.
 [Final report (PDF)](reports/MLEO_Final_Report.pdf) ·
 [Editable report](reports/MLEO_Final_Report.docx)
 
+## Reproduce the final results
+
+Clone the repository and run the commands below from its root. Use Linux
+or Windows Subsystem for Linux (WSL) with Python 3.12 for the recorded CPU
+workflow. Windows Application Control blocked the Rasterio binary on the
+original machine.
+
+### Data and environment
+
+Extract the [reproduction input archive](data/capstone_reproduction_inputs.zip)
+into `data/`. It contains the exact exports used for the final runs:
+40 Brazil rasters (10 image pairs with labels and validity masks), six
+eastern Rwanda image pairs with their metadata, and two Akagera pilot
+images. The Brazil file hashes are checked against the recovery manifest
+when the training scripts load them. The Rwanda metadata describes
+screening and image quality. It does not supply verified change labels.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install numpy==2.5.4 rasterio==1.5.2 scikit-learn==1.6.1 monai==1.5.1 einops==0.8.2 segmentation-models-pytorch==0.5.0
+python -m zipfile -e data/capstone_reproduction_inputs.zip data
+```
+
+The archive SHA-256 is
+`f1c0ee8c352f8c0d009dceabc72be7feeb02ca804ad830f566812d4ba0a2ce38`.
+The archive contains NASA HLS imagery and binary masks derived from
+MapBiomas Amazonia Collection 6 under CC BY 4.0. See [Data sources](#data-sources)
+for attribution and the label rules.
+
+### Execution and outputs
+
+Use new output directories for each rerun.
+
+```sh
+export OMP_NUM_THREADS=6 MKL_NUM_THREADS=6 OPENBLAS_NUM_THREADS=6
+python reproduce_logistic.py --output results/logistic_rerun
+python train_segmentation.py --device cpu --output results/brazil_neural_rerun
+python train_segmentation.py --device cpu --output results/rwanda_transfer_rerun --rwanda-pairs data/Rwanda_HLS_Batch --akagera data/Akagera_HLS_Pilot
+```
+
+- Compare the Brazil outputs against the [logistic fold metrics](results/grouped_logistic_development_v1/metrics.csv)
+  and [neural fold metrics](results/grouped_segmentation_development_cpu_v1/summary.json).
+  The reported AP, F1 and IoU are equal-weight averages of the two folds.
+- The transfer run fits separate full-source models and writes fourteen
+  georeferenced score maps. Compare input coverage against the
+  [Rwanda batch audit](results/rwanda_batch_inference_v1/batch_audit.csv)
+  and review the [reference comparison figure](results/rwanda_batch_inference_v1/batch_overview.png).
+
 ## Brazilian development data
 
 - Ten Amazonia development patches passed numerical quality checks.
@@ -101,8 +151,10 @@ conversion pixels, which makes interpretation particularly fragile.
   - Brazil recovery exports, Rwanda batch exports, and Rwanda reference screening.
 - `train_segmentation.py`
   - Neural development folds and full-source training for Rwanda inference.
+- `reproduce_logistic.py`
+  - Command-line rerun of the grouped logistic baseline.
 - `data/`
-  - Input manifests, file hashes, and acquisition metadata.
+  - Reproduction archive, input manifests, file hashes, and acquisition metadata.
 - `checks/`
   - Raster-quality audits and shared-acquisition records.
 - `design/`
@@ -119,8 +171,9 @@ conversion pixels, which makes interpretation particularly fragile.
 - `reports/`
   - Stage 2 report, final report, and December pilot handoff.
 
-Raw imagery is stored separately in Google Drive. Models and prediction
-arrays may be omitted from Git; they can be regenerated.
+The reproduction archive supplies the final-run inputs. Google Drive
+holds the original exports for the historical Colab workflow. The
+reproduction commands regenerate model checkpoints and prediction arrays.
 
 ## Data sources
 
@@ -161,7 +214,7 @@ and Land Cover Maps of Amazonia, accessed 9 November 2026.
 Source and terms:
 https://github.com/mapbiomas/user-toolkit
 
-## Google Drive layout
+## Historical Colab data layout
 
 Because the team did not have enough local storage to keep the imagery,
 the shared source files are stored in Bruno's Google Drive. He has shared
@@ -192,7 +245,7 @@ The original collection log records the first attempt. Its timeout
 statuses do not describe the final quality of recovered exports.
 Use `checks/amazon_stage2_recovery_audit.csv` for the completed audit.
 
-## Reproducing the development baseline
+## Reproducing the Stage 2 Colab baseline
 
 1. Clone the repository and open `Forest_Change_Pilot.ipynb` in Colab.
 2. Mount Google Drive.
@@ -225,32 +278,6 @@ reference results.
 The input manifests contain expected SHA-256 hashes. Exact reproduction
 should use the recorded exports. Re-running GEE selection is a new
 collection attempt and must be checked against those recorded inputs.
-
-## Reproducing the neural runs
-
-Use a dedicated Python environment with PyTorch, torchvision, NumPy,
-Rasterio, MONAI, einops, and segmentation-models-pytorch. The recorded
-CPU runs used PyTorch 2.8.0, Rasterio 1.5.2, MONAI 1.5.1,
-segmentation-models-pytorch 0.5.0, and einops 0.8.2. The Rwanda run used
-an Ubuntu virtual environment. Run the commands from the repository root
-with the environment active and choose fresh output directories.
-
-Place the original Brazil exports in `data/Amazonia_Source_Stage2/`.
-The script checks the recorded input hashes and frozen group assignments.
-
-```sh
-python train_segmentation.py --device cpu --output results/brazil_neural_rerun
-```
-
-To reproduce the full-source fits and Rwanda inference, place matching
-`*_pair.tif` and `*_metadata.csv` files in `data/Rwanda_HLS_Batch/`.
-The Akagera argument also includes the locally available dry-season pilot
-in the inference outputs. The batch collection workflow uses
-[the Earth Engine export script](gee/rwanda_hls_batch_export_v2.js).
-
-```sh
-python train_segmentation.py --device cpu --output results/rwanda_transfer_rerun --rwanda-pairs data/Rwanda_HLS_Batch --akagera data/Akagera_HLS_Pilot
-```
 
 ## Logistic baseline configuration
 
