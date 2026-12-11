@@ -68,6 +68,9 @@ python train_segmentation.py --device cpu --output results/rwanda_transfer_rerun
   georeferenced score maps. Compare input coverage against the
   [Rwanda batch audit](results/rwanda_batch_inference_v1/batch_audit.csv)
   and review the [reference comparison figure](results/rwanda_batch_inference_v1/batch_overview.png).
+- The [clean-folder rerun record](reproducibility/submission_rerun.md)
+  lists exact logistic reproduction, neural metric differences on Ubuntu,
+  and checks on all fourteen Rwanda outputs.
 
 ## Brazilian development data
 
